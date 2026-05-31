@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Poder & Informação - Geoeconomia vs IE</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts & FontAwesome Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- QRCode.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        :root {
+            --bg-base: #090d16;
+            --bg-card: #151f32;
+            --bg-header: #151f32;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --axis-color: #334155;
+            --geo-color: #3b82f6;
+            --geo-glow: rgba(59, 130, 246, 0.25);
+            --ie-color: #10b981;
+            --ie-glow: rgba(16, 185, 129, 0.25);
+            --border-color: #1e293b;
+            --bg-input: #090d16;
+            --text-input: #f8fafc;
+            --placeholder-input: #64748b;
+            --bg-filter-group: #090d16;
+            --bg-filter-active: #1e293b;
+            --text-filter-active: #ffffff;
+            --text-filter-inactive: #94a3b8;
+            --bg-btn-hover: #1e293b;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        [data-theme="light"] {
+            --bg-base: #f1f5f9;
+            --bg-card: #ffffff;
+            --bg-header: #ffffff;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --axis-color: #cbd5e1;
+            --border-color: #e2e8f0;
+            --geo-color: #1d4ed8;
+            --ie-color: #047857;
+            --bg-input: #f8fafc;
+            --text-input: #0f172a;
+            --placeholder-input: #94a3b8;
+            --bg-filter-group: #e2e8f0;
+            --bg-filter-active: #ffffff;
+            --text-filter-active: #0f172a;
+            --text-filter-inactive: #475569;
+            --bg-btn-hover: #f1f5f9;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            transition: var(--transition);
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Classes auxiliares para controle de tema dinâmico */
+        .app-bg-header { background-color: var(--bg-header); border-color: var(--border-color); }
+        .app-bg-card { background-color: var(--bg-card); border-color: var(--border-color); }
+        .app-bg-input { background-color: var(--bg-input); border-color: var(--border-color); color: var(--text-input); }
+        .app-text-primary { color: var(--text-primary); }
+        .app-text-secondary { color: var(--text-secondary); }
+        .app-border { border-color: var(--border-color); }
+
+        .concept-wrapper {
+            perspective: 1000px;
+            width: 100%;
+            height: 200px;
+        }
+
+        .flip-card {
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+            transform-style: preserve-3d;
+            position: relative;
+        }
+
+        .flip-card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+        }
+
+        .card-front {
+            border-top: 4px solid var(--axis-color);
+        }
+
+        .type-geo .card-front { border-top-color: var(--geo-color); }
+        .type-ie .card-front { border-top-color: var(--ie-color); }
+
+        .card-back {
+            transform: rotateY(180deg);
+            background: var(--bg-card);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* Eixo Vertical da Linha do Tempo (Mobile First) */
+        .vertical-axis {
+            position: absolute;
+            left: 24px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: var(--axis-color);
+            z-index: 1;
+        }
+
+        /* Animações de entrada e ajuste automático de espaço */
+        .timeline-node {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .timeline-node.collapsed {
+            opacity: 0;
+            transform: scale(0.8);
+            height: 0 !important;
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            overflow: hidden;
+            pointer-events: none;
+            border: none !important;
+        }
+
+        /* Estilização de chips de filtro estilo iOS */
+        .ios-filter-group {
+            background-color: var(--bg-filter-group);
+            border: 1px solid var(--border-color);
+        }
+
+        .ios-filter-btn {
+            color: var(--text-filter-inactive);
+            transition: var(--transition);
+        }
+
+        .ios-filter-btn.active {
+            background-color: var(--bg-filter-active);
+            color: var(--text-filter-active);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--axis-color);
+            border-radius: 99px;
+        }
+    </style>
+</head>
+<body class="pb-24">
+
+    <!-- Top Header -->
+    <header class="app-bg-header border-b px-4 py-3 sticky top-0 z-40 shadow-sm transition-all">
+        <div class="flex items-center justify-between gap-2 max-w-lg mx-auto">
+            <div class="flex flex-col">
+                <h1 class="text-sm md:text-base font-black uppercase tracking-wider app-text-primary">
+                    Poder & Informação: <span class="text-blue-500">Geoeconomia & IE</span>
+                </h1>
+                <p class="text-[10px] app-text-secondary">Base de dados unificada (image_7c611f.png)</p>
+            </div>
+            <button onclick="toggleTheme()" class="w-8 h-8 rounded-full flex items-center justify-center app-bg-card border app-text-primary transition-all active:scale-95 shadow-sm">
+                <i class="fa-solid fa-circle-half-stroke text-xs"></i>
+            </button>
+        </div>
+
+        <!-- Search & Instant Filters -->
+        <div class="mt-3 max-w-lg mx-auto flex flex-col gap-2">
+            <div class="relative w-full">
+                <input type="text" id="searchInput" placeholder="Pesquisar ano, autor ou termo..." class="app-bg-input border text-xs px-3 py-2 pl-8 rounded-lg w-full focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all">
+                <span class="absolute left-3 top-2.5 text-xs app-text-secondary"><i class="fa-solid fa-magnifying-glass"></i></span>
+            </div>
+
+            <!-- iOS style filter tabs -->
+            <div class="ios-filter-group flex p-1 rounded-lg w-full">
+                <button class="ios-filter-btn active flex-1 text-[11px] font-bold py-1.5 rounded-md transition-all active:scale-95" data-filter="all">Todos</button>
+                <button class="ios-filter-btn flex-1 text-[11px] font-bold py-1.5 rounded-md transition-all active:scale-95" data-filter="geo">Geoeconomia</button>
+                <button class="ios-filter-btn flex-1 text-[11px] font-bold py-1.5 rounded-md transition-all active:scale-95" data-filter="ie">Int. Econômica</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Application Screens Container -->
+    <main class="max-w-md mx-auto px-4 mt-4 relative min-h-[70vh]">
+        
+        <!-- SECTION 1: TIMELINE FEED -->
+        <section id="timelineSection" class="relative">
+            <!-- Vertical Timeline Tracker Line -->
+            <div class="vertical-axis"></div>
+
+            <!-- List of Nodes (Injected Dynamically) -->
+            <div class="flex flex-col gap-6 pl-10" id="timelineTrack">
+                <!-- Nodes generated by JS go here -->
+            </div>
+        </section>
+
+        <!-- SECTION 2: STATS SUMMARY -->
+        <section id="statsSection" class="hidden py-4 animate-fade-in">
+            <h2 class="text-base font-extrabold mb-4 app-text-primary"><i class="fa-solid fa-chart-pie mr-2 text-emerald-500"></i>Distribuição da Base de Conhecimento</h2>
+            
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="app-bg-card border p-4 rounded-xl text-center">
+                    <div class="text-2xl font-black text-blue-500" id="countGeo">0</div>
+                    <div class="text-[10px] uppercase font-bold tracking-wider app-text-secondary mt-1">Geoeconomia</div>
+                </div>
+                <div class="app-bg-card border p-4 rounded-xl text-center">
+                    <div class="text-2xl font-black text-emerald-500" id="countIe">0</div>
+                    <div class="text-[10px] uppercase font-bold tracking-wider app-text-secondary mt-1">Int. Econômica</div>
+                </div>
+            </div>
+
+            <div class="app-bg-card border p-4 rounded-xl mb-4">
+                <h3 class="text-xs font-bold uppercase mb-3 app-text-secondary">Evolução por Século</h3>
+                <div class="flex flex-col gap-2" id="centuryChart">
+                    <!-- Dynamic chart elements here -->
+                </div>
+            </div>
+
+            <div class="app-bg-card border p-4 rounded-xl text-xs app-text-secondary leading-relaxed">
+                <p class="font-semibold text-amber-500 mb-1"><i class="fa-solid fa-circle-info mr-1"></i>Nota Metodológica</p>
+                Os dados desta aplicação foram estruturados cronologicamente cruzando a literatura de segurança de dados com os marcos de conflito interestatal e inteligência competitiva constantes da imagem <strong>image_7c611f.png</strong>.
+            </div>
+        </section>
+
+        <!-- SECTION 3: SHARE / QR CODE -->
+        <section id="shareSection" class="hidden py-4 text-center animate-fade-in">
+            <h2 class="text-base font-extrabold mb-2 app-text-primary"><i class="fa-solid fa-share-nodes mr-2 text-blue-500"></i>Compartilhar Aplicativo</h2>
+            <p class="text-xs app-text-secondary mb-6 px-4">Gere um QR Code para abrir este aplicativo interativo instantaneamente em outro smartphone.</p>
+
+            <div class="flex flex-col items-center justify-center gap-6">
+                <!-- QR Code Wrapper -->
+                <div class="bg-white p-4 rounded-2xl shadow-md border inline-block relative">
+                    <div id="qrcode" class="w-[200px] h-[200px] flex items-center justify-center"></div>
+                </div>
+
+                <div class="w-full px-4">
+                    <p class="text-[10px] uppercase font-black app-text-secondary mb-1">Endereço do Link</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="shareUrlInput" class="app-bg-input border text-xs px-3 py-2 rounded-lg flex-1 outline-none font-mono" readonly>
+                        <button onclick="copyShareUrl()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-xs font-bold active:scale-95 transition-all">
+                            Copiar
+                        </button>
+                    </div>
+                    <p id="copyStatus" class="text-[10px] text-emerald-500 mt-1.5 opacity-0 transition-opacity font-bold">Link copiado para a área de transferência!</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Bottom Navigation Bar (App Shell Navigation) -->
+    <nav class="fixed bottom-0 left-0 right-0 app-bg-header border-t px-6 py-2.5 flex justify-around items-center z-40 shadow-lg">
+        <button onclick="switchTab('timeline')" id="tabBtn-timeline" class="flex flex-col items-center justify-center gap-1 text-blue-500 transition-all duration-200">
+            <i class="fa-solid fa-timeline text-lg"></i>
+            <span class="text-[9px] font-bold tracking-wider uppercase">Linha do Tempo</span>
+        </button>
+        <button onclick="switchTab('stats')" id="tabBtn-stats" class="flex flex-col items-center justify-center gap-1 app-text-secondary transition-all duration-200">
+            <i class="fa-solid fa-chart-simple text-lg"></i>
+            <span class="text-[9px] font-bold tracking-wider uppercase">Estatísticas</span>
+        </button>
+        <button onclick="switchTab('share')" id="tabBtn-share" class="flex flex-col items-center justify-center gap-1 app-text-secondary transition-all duration-200">
+            <i class="fa-solid fa-qrcode text-lg"></i>
+            <span class="text-[9px] font-bold tracking-wider uppercase">Compartilhar</span>
+        </button>
+    </nav>
+
+    <script>
+        const dataset = [
+            {
+                year: "Séc. XVII",
+                type: "ie",
+                eventTitle: "Práticas Venezianas",
+                eventDesc: "A Sereníssima Veneza monitora o preço das especiarias e do aspre otomano frente à ascensão das rotas atlânticas.",
+                conceptLabel: "Práticas Venezianas",
+                author: "Binanti (2019); Csurgai (2018)",
+                def: "Sistema estatal sistemático de coleta de informações sobre preços, rotas e movimentos de competidores para garantir e consolidar a hegemonia comercial no Mediterrâneo.",
+                impact: "Precursora direta da proteção industrial moderna, vigilância de frotas comerciais e contenção de vazamento de segredos de patentes."
+            },
+            {
+                year: "1849",
+                type: "ie",
+                eventTitle: "Semente da Batalha de Mercados",
+                eventDesc: "Congresso de Paris. Victor Hugo prevê a transição das batalhas bélicas violentas para encontros competitivos no mercado global.",
+                conceptLabel: "Mercados como Campos de Batalha",
+                author: "Victor Hugo / Mora Tebas",
+                def: "A substituição progressiva do confronto militar pelo mercado globalizado, onde as estruturas econômicas e comerciais assumem o papel dos antigos exércitos de projeção.",
+                impact: "Lógica crucial utilizada séculos depois para o redirecionamento de investimentos da inteligência militar para a econômica."
+            },
+            {
+                year: "1958",
+                type: "ie",
+                eventTitle: "Processamento de Dados",
+                eventDesc: "A IBM expande o uso empresarial de mainframes e estatística analítica para suporte a tomadas de decisão estratégicas.",
+                conceptLabel: "Business Intelligence",
+                author: "H.P. Luhn (1958)",
+                def: "A capacidade de apreender as inter-relações de fatos apresentados de forma a guiar de maneira assertiva a ação em direção a um objetivo organizacional desejado.",
+                impact: "Inaugura a fusão das tecnologias da informação ao ciclo de inteligência de negócios modernos."
+            },
+            {
+                year: "1980",
+                type: "ie",
+                eventTitle: "Estratégia de Concorrentes",
+                eventDesc: "Com o avanço das transnacionais americanas, surge a necessidade de monitoramento preventivo contra rivais internacionais.",
+                conceptLabel: "Estratégia Competitiva",
+                author: "Michael Porter (1980)",
+                def: "Aplicação do método estruturado de ciclo de inteligência de mercado para prever movimentos e antecipar dinâmicas em indústrias concorrentes.",
+                impact: "Consolidou a inteligência de negócios como ferramenta prioritária em corporações de alta tecnologia."
+            },
+            {
+                year: "1990",
+                type: "geo",
+                eventTitle: "Fim da Guerra Fria",
+                eventDesc: "O desmoronamento soviético abre espaço para disputas de supremacia centradas na capacidade financeira e comercial.",
+                conceptLabel: "Coining de Geoeconomia",
+                author: "Luttwak (1990)",
+                def: "Proposta teórica em que a gramática do conflito entre Estados soberanos deixa de focar na força militar direta e passa a focar no comércio e finanças.",
+                impact: "Direciona a estruturação de políticas externas mais agressivas baseadas em barreiras mercadológicas."
+            },
+            {
+                year: "1991",
+                type: "ie",
+                eventTitle: "Guerra Cognitiva e Defesa",
+                eventDesc: "A internacionalização célere dos mercados exige reações informacionais em tempo real para blindar segredos internos.",
+                conceptLabel: "Elo Ação-Conhecimento",
+                author: "Philippe Baumard (1991)",
+                def: "Instrumento estratégico de acoplagem imediata entre a tomada de decisão tática e a inteligência de mercado coletada.",
+                impact: "Garante proteção ativa contra golpes econômicos coordenados e desinformação corporativa externa."
+            },
+            {
+                year: "1994",
+                type: "ie",
+                eventTitle: "Relatório Martre",
+                eventDesc: "França reage ativamente à espionagem comercial e cibernética de seus rivais anglo-saxões para defender indústrias nacionais de ponta.",
+                conceptLabel: "Relatório Martre",
+                author: "Henri Martre et al. (1994)",
+                def: "Ações estruturadas coordenadas de monitoramento de frentes industriais, proteção e distribuição seletiva de informações para operadores estratégicos.",
+                impact: "Tornou-se o modelo unificado de Inteligência Econômica para proteção e promoção estatal da inovação."
+            },
+            {
+                year: "1995",
+                type: "ie",
+                eventTitle: "Rastreamento Governamental",
+                eventDesc: "A necessidade de mapear os recursos físicos e minerais de rivais gera diretrizes prioritárias em agências de segurança nacional.",
+                conceptLabel: "Monitoramento de Recursos",
+                author: "CIA / Gregory (1997)",
+                def: "Atividade focada na captação de dados sobre produção industrial, restrições financeiras e transações comerciais de atores e países rivais.",
+                impact: "Molda posições de barganha de potências comerciais através da previsão de escassez sistêmica."
+            },
+            {
+                year: "1997",
+                type: "ie",
+                eventTitle: "Informação para Decisão",
+                eventDesc: "Complexidade dos blocos comerciais exige que o Estado possua diagnósticos precisos sobre fluxos logísticos.",
+                conceptLabel: "Informação para Decisão",
+                author: "Philip Zelikow (1997)",
+                def: "Informações econômicas e financeiras levantadas para subsidiar o julgamento e o posicionamento diplomático de governos em fóruns externos.",
+                impact: "Antecipa tendências de comércio antes de distorções se tornarem críticas."
+            },
+            {
+                year: "1998",
+                type: "ie",
+                eventTitle: "Suporte Geoeconômico",
+                eventDesc: "Crise cambial do Sudeste Asiático expõe a suscetibilidade a investidores agressivos.",
+                conceptLabel: "Suporte Geoeconômico",
+                author: "Gyula Csurgai (1998)",
+                def: "Pesquisa científica e analítica direcionada a proteger o capital e as moedas nacionais de manobras hostis promovidas por terceiros Estados.",
+                impact: "Reforçou no Brasil a relevância histórica de manter amplas reservas de câmbio preventivas."
+            },
+            {
+                year: "1999",
+                type: "geo",
+                eventTitle: "Introdução do Euro",
+                eventDesc: "A criação de uma união monetária forte na Europa surge para desafiar a absoluta hegemonia das reservas em dólares.",
+                conceptLabel: "Introduction à la Géoéconomie",
+                author: "Lorot (1999)",
+                def: "Análise sistêmica das estratégias promovidas pelo Estado para assegurar setores estratégicos nacionais contra compras por concorrentes externos.",
+                impact: "Oferece lentes de blindagem regulatória para negociações estaduais brasileiras no Mercosul."
+            },
+            {
+                year: "2003",
+                type: "ie",
+                eventTitle: "Cultura de Batalha Econômica",
+                eventDesc: "O ambiente pós-11 de Setembro eleva a proteção da infraestrutura crítica energética a patamares de prioridade militar.",
+                conceptLabel: "Cultura de Batalha Econômica",
+                author: "Bernard Carayon (2003); Delbecque",
+                def: "Cultura ativa de contramedidas estatais baseadas em vigilância e influência assertiva para preservar a competitividade e as patentes.",
+                impact: "Demonstra o imperativo de blindar ativamente indústrias estratégicas de infraestrutura contra roubo de tecnologia."
+            },
+            {
+                year: "2008",
+                type: "ie",
+                eventTitle: "Inteligência para Segurança",
+                eventDesc: "A crise sistêmica do subprime força governos a intervir na solvência de bancos para manter a ordem estratégica nacional.",
+                conceptLabel: "Inteligência para Segurança",
+                author: "Jeffrey Herzog (2008)",
+                def: "A análise de solvência econômica externa sob a perspectiva de impactos para as defesas físicas e produtivas da nação.",
+                impact: "Incentivou marcos regulatórios de aquisições no Brasil contra a desnacionalização forçada de portos e aeroportos."
+            },
+            {
+                year: "2010",
+                type: "ie",
+                eventTitle: "Pilares Estratégicos",
+                eventDesc: "O controle absoluto de fontes de produção e insumos de energia assume papel crucial no equilíbrio mundial.",
+                conceptLabel: "Pilares Estratégicos",
+                author: "Claude Revel (2010)",
+                def: "Gestão profissional sustentada em três eixos vitais e integrados: vigilância analítica, segurança corporativa interna e táticas de influência.",
+                impact: "Empregado na formulação de diretrizes avançadas de proteção ao acervo de minerais estratégicos brasileiros."
+            },
+            {
+                year: "2015",
+                type: "geo",
+                eventTitle: "A Lógica Geopolítica no Comércio",
+                eventDesc: "Instituições multilaterais (OMC) enfrentam bloqueios e o surgimento de acordos bilaterais direcionados.",
+                conceptLabel: "A Lógica Geopolítica no Comércio",
+                author: "Baracuhy (2015)",
+                def: "A conceituação da Geoeconomia como via de mão dupla em que a política molda o fluxo de capitais e este determina os rumos da influência nacional.",
+                impact: "Referência teórica e metodológica central na representação comercial externa da produção agrícola nacional."
+            },
+            {
+                year: "2016",
+                type: "geo",
+                eventTitle: "War by Other Means",
+                eventDesc: "A proliferação de pacotes de restrição comercial agressivos substitui a intervenção armada física por isolamento financeiro.",
+                conceptLabel: "War by Other Means",
+                author: "Blackwill e Harris (2016)",
+                def: "Sistematização de ferramentas econômicas (empréstimos soberanos, investimentos seletivos) como meios de atingir objetivos tradicionais de política externa.",
+                impact: "Alerta governos a reorientarem seus canais financeiros de exportação para mitigar retaliações."
+            },
+            {
+                year: "2017",
+                type: "ie",
+                eventTitle: "Método de Governança",
+                eventDesc: "Ataques hacker de matriz estatal atingem sistemas elétricos e infraestruturas vitais de grandes centros industriais.",
+                conceptLabel: "Método de Governança",
+                author: "Alain Juillet (2017)",
+                def: "Mapeamento minucioso e blindagem de fluxos informacionais prioritários para aumentar o poder soberano e as competências estatais e corporativas.",
+                impact: "Dita parâmetros operacionais em conformidade com as agências de segurança e monitoramento de telecomunicações brasileiras."
+            },
+            {
+                year: "2019",
+                type: "geo",
+                eventTitle: "Interdependência Armada",
+                eventDesc: "Guerra comercial sobre infraestruturas digitais e 5G revela que nós de redes são explorados para espionagem sistêmica.",
+                conceptLabel: "Weaponized Interdependence",
+                author: "Farrell e Newman (2019)",
+                def: "Teoria em que a concentração e propriedade sobre nós estruturais das redes globais concede poder assimétrico de controle e bloqueio.",
+                impact: "Sublinha a urgência do avanço da infraestrutura nacional de microeletrônica para afastar gargalos de suprimentos."
+            },
+            {
+                year: "2025",
+                type: "geo",
+                eventTitle: "Measuring Geoeconomic Power",
+                eventDesc: "Gargalos em cadeias de suprimentos marítimas mundiais exigem ferramentas analíticas para medir resiliência regional.",
+                conceptLabel: "Measuring Geoeconomic Power",
+                author: "Christie, Wigell & Kristeri (2025)",
+                def: "Construção de índices paramétricos capazes de auferir a resiliência e o potencial ofensivo de Estados através de canais econômicos.",
+                impact: "Gera dados empíricos cruciais para a defesa cibernética das indústrias nacionais brasileiras."
+            },
+            {
+                year: "2025/2026",
+                type: "geo",
+                eventTitle: "Poder Geoeconômico Multipolar",
+                eventDesc: "Nearshoring verde, políticas protecionistas mascaradas de sustentabilidade e reconfigurações das cadeias globais exigem nova postura soberana.",
+                conceptLabel: "Poder Geoeconômico Multipolar",
+                author: "Arima & Fernandes (FGV)",
+                def: "Ação de inteligência e segurança voltada à garantia da autonomia nacional frente ao protecionismo regulatório e de tecnologia de fronteira das potências.",
+                impact: "Direciona a elaboração da transição industrial verde e soberania tecnológica da infraestrutura no Brasil."
+            }
+        ];
+
+        let currentTab = 'timeline';
+
+        function initTimeline() {
+            const track = document.getElementById('timelineTrack');
+            track.innerHTML = ''; // Limpar antes de desenhar
+
+            dataset.forEach((data, index) => {
+                const node = document.createElement('div');
+                node.className = 'timeline-node relative border-l-2 pl-6 pb-2 border-slate-300 dark:border-slate-700';
+                node.dataset.type = data.type;
+                node.dataset.year = data.year;
+                node.dataset.author = data.author;
+                node.dataset.concept = data.conceptLabel;
+
+                // Alternar cores e pinos dinâmicos por tipo
+                const borderGlowClass = data.type === 'geo' ? 'border-blue-500 shadow-[0_0_12px_rgba(59,130,246,0.3)]' : 'border-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.3)]';
+                const typeTextClass = data.type === 'geo' ? 'text-blue-500' : 'text-emerald-500';
+
+                node.innerHTML = `
+                    <!-- Custom Axis Pin (Floating absolute over border-l) -->
+                    <div class="absolute -left-[9px] top-1.5 w-4 h-4 rounded-full bg-slate-900 border-4 ${borderGlowClass} z-10 transition-all duration-300"></div>
+
+                    <!-- Year and Event Title -->
+                    <div class="flex items-center justify-between mb-1.5 flex-wrap gap-1">
+                        <span class="text-xs font-black px-2 py-0.5 rounded-full ${data.type === 'geo' ? 'bg-blue-500/10 text-blue-500' : 'bg-emerald-500/10 text-emerald-500'}">${data.year}</span>
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider app-text-secondary">${data.type === 'geo' ? 'Geoeconomia' : 'Int. Econômica'}</span>
+                    </div>
+
+                    <h3 class="text-xs font-extrabold app-text-primary leading-tight mb-1">${data.eventTitle}</h3>
+                    <p class="text-[11px] app-text-secondary leading-relaxed mb-3">${data.eventDesc}</p>
+
+                    <!-- Interactive Concept Card (Compact & Fitted) -->
+                    <div class="concept-wrapper">
+                        <div class="flip-card" onclick="this.classList.toggle('flipped')">
+                            <!-- FRONT -->
+                            <div class="card-face card-front type-${data.type}">
+                                <div class="flex flex-col gap-1">
+                                    <span class="text-[9px] font-black uppercase tracking-wider app-text-secondary">${data.conceptLabel}</span>
+                                    <h4 class="text-xs font-bold app-text-primary leading-tight">${data.author.split(' (')[0]}</h4>
+                                </div>
+                                <div class="card-hint flex justify-between items-center mt-auto">
+                                    <span class="text-[10px] text-blue-500 dark:text-blue-400 font-bold"><i class="fa-solid fa-rotate-left mr-1"></i>Ver Definição</span>
+                                </div>
+                            </div>
+                            <!-- BACK -->
+                            <div class="card-face card-back">
+                                <div class="flex flex-col gap-2">
+                                    <p class="text-[11px] leading-relaxed italic app-text-primary">
+                                        "${data.def}"
+                                    </p>
+                                    <div class="impact-brazil">
+                                        <strong class="text-[9px] text-amber-500 font-black uppercase tracking-wider block mb-0.5">Impacto Estratégico / Brasil:</strong>
+                                        <p class="text-[10px] leading-tight app-text-secondary">${data.impact}</p>
+                                    </div>
+                                </div>
+                                <div class="card-hint flex justify-between items-center mt-2 border-t pt-1 border-slate-700/50">
+                                    <span class="text-[10px] app-text-secondary font-bold"><i class="fa-solid fa-rotate-right mr-1"></i>Voltar</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                track.appendChild(node);
+            });
+
+            setupFiltersAndSearch();
+            calculateStats();
+            generateQRCode();
+        }
+
+        function setupFiltersAndSearch() {
+            const filterBtns = document.querySelectorAll('.ios-filter-btn');
+            const searchInput = document.getElementById('searchInput');
+
+            // Handler para filtros
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    filterBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    applyFilterAndSearch();
+                });
+            });
+
+            // Handler para pesquisa
+            searchInput.addEventListener('input', applyFilterAndSearch);
+        }
+
+        function applyFilterAndSearch() {
+            const activeFilter = document.querySelector('.ios-filter-btn.active').dataset.filter;
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+            const nodes = document.querySelectorAll('.timeline-node');
+
+            nodes.forEach(node => {
+                const type = node.dataset.type;
+                const matchesFilter = (activeFilter === 'all' || type === activeFilter);
+                
+                const matchesSearch = !searchTerm || 
+                    node.dataset.year.toLowerCase().includes(searchTerm) ||
+                    node.dataset.author.toLowerCase().includes(searchTerm) ||
+                    node.dataset.concept.toLowerCase().includes(searchTerm);
+
+                // IMPORTANTE: Para que o espaço se ajuste automaticamente, nós não-compatíveis são colapsados fisicamente
+                if (matchesFilter && matchesSearch) {
+                    node.classList.remove('collapsed');
+                } else {
+                    node.classList.add('collapsed');
+                }
+            });
+        }
+
+        function calculateStats() {
+            const geoCount = dataset.filter(x => x.type === 'geo').length;
+            const ieCount = dataset.filter(x => x.type === 'ie').length;
+
+            document.getElementById('countGeo').innerText = geoCount;
+            document.getElementById('countIe').innerText = ieCount;
+
+            // Gerar gráfico simplificado por período (Séc XVII, Séc XX, Séc XXI)
+            const periods = {
+                "Séc. XVII": dataset.filter(x => x.year.includes("XVII")),
+                "Séc. XIX": dataset.filter(x => x.year.includes("1849")),
+                "Séc. XX (90s)": dataset.filter(x => x.year.startsWith("199")),
+                "Séc. XXI": dataset.filter(x => x.year.startsWith("20") && !x.year.includes("XVII"))
+            };
+
+            const container = document.getElementById('centuryChart');
+            container.innerHTML = '';
+
+            Object.entries(periods).forEach(([century, items]) => {
+                const total = items.length;
+                if (total === 0) return;
+
+                const geo = items.filter(x => x.type === 'geo').length;
+                const ie = items.filter(x => x.type === 'ie').length;
+
+                const geoPercent = (geo / total) * 100;
+                const iePercent = (ie / total) * 100;
+
+                const row = document.createElement('div');
+                row.className = 'flex flex-col gap-1 mb-2';
+                row.innerHTML = `
+                    <div class="flex justify-between text-[10px] font-bold app-text-primary">
+                        <span>${century}</span>
+                        <span>${total} Conceitos</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden flex">
+                        <div style="width: ${geoPercent}%" class="bg-blue-500 h-full"></div>
+                        <div style="width: ${iePercent}%" class="bg-emerald-500 h-full"></div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function generateQRCode() {
+            const currentUrl = window.location.href;
+            document.getElementById('shareUrlInput').value = currentUrl;
+
+            // Limpa o contêiner do QRCode
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = '';
+
+            // Tenta instanciar QRCode de forma offline/local ou usa API externa em caso de falha da lib externa
+            try {
+                if (typeof QRCode !== 'undefined') {
+                    new QRCode(qrContainer, {
+                        text: currentUrl,
+                        width: 180,
+                        height: 180,
+                        colorDark: "#090d16",
+                        colorLight: "#ffffff",
+                        correctLevel: QRCode.CorrectLevel.H
+                    });
+                } else {
+                    throw new Error("QRCode library not loaded");
+                }
+            } catch (err) {
+                // Fallback para API de QR Code altamente confiável caso a CDN falhe
+                qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(currentUrl)}" alt="QR Code" class="w-[180px] h-[180px]" />`;
+            }
+        }
+
+        function copyShareUrl() {
+            const copyText = document.getElementById('shareUrlInput');
+            copyText.select();
+            copyText.setSelectionRange(0, 99999); // Suporte mobile
+
+            // Suporte fallback para iframe e restrições
+            try {
+                document.execCommand('copy');
+                const status = document.getElementById('copyStatus');
+                status.classList.remove('opacity-0');
+                status.classList.add('opacity-100');
+                setTimeout(() => {
+                    status.classList.remove('opacity-100');
+                    status.classList.add('opacity-0');
+                }, 2000);
+            } catch (err) {
+                console.error("Falha ao copiar link: ", err);
+            }
+        }
+
+        function switchTab(tabId) {
+            currentTab = tabId;
+
+            // Ocultar todas as seções
+            document.getElementById('timelineSection').classList.add('hidden');
+            document.getElementById('statsSection').classList.add('hidden');
+            document.getElementById('shareSection').classList.add('hidden');
+
+            // Mostrar a seção ativa
+            if (tabId === 'timeline') {
+                document.getElementById('timelineSection').classList.remove('hidden');
+            } else if (tabId === 'stats') {
+                document.getElementById('statsSection').classList.remove('hidden');
+            } else if (tabId === 'share') {
+                document.getElementById('shareSection').classList.remove('hidden');
+            }
+
+            // Atualizar classes dos botões de navegação inferior
+            const tabs = ['timeline', 'stats', 'share'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tabBtn-${t}`);
+                if (t === tabId) {
+                    btn.classList.add('text-blue-500');
+                    btn.classList.remove('app-text-secondary');
+                } else {
+                    btn.classList.remove('text-blue-500');
+                    btn.classList.add('app-text-secondary');
+                }
+            });
+
+            // Rolar para o topo ao alternar telas
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function toggleTheme() {
+            const currentTheme = document.body.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            document.body.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            
+            // Recriar o QR Code para casar as cores de contraste de fundo se for do interesse do usuário
+            generateQRCode();
+        }
+
+        // Ajustar tema inicial baseado nas preferências guardadas
+        const savedTheme = localStorage.getItem('theme') || 'dark';
+        document.body.setAttribute('data-theme', savedTheme);
+
+        window.onload = initTimeline;
+    </script>
+</body>
+</html>
